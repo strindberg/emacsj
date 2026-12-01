@@ -10,6 +10,7 @@ import com.intellij.ide.CopyPasteManagerEx
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.editor.VisualPosition
+import com.intellij.openapi.editor.actionSystem.TypedAction
 import com.intellij.openapi.editor.colors.EditorColors
 import com.intellij.openapi.editor.markup.HighlighterLayer
 import com.intellij.openapi.editor.markup.HighlighterTargetArea
@@ -21,7 +22,9 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Disabled
@@ -2733,6 +2736,40 @@ class ISearchTest : EmacsJTestCase() {
 
         assertEquals(4, secondaryHighlightCount())
         assertEquals(Pair(2, 4), searchCount)
+    }
+
+    @Test
+    fun `The typed-character hook is only in place while a search is running`() {
+        myFixture.configureByText(FILE, "<caret>foo bar")
+        val rawHandler = TypedAction.getInstance().rawHandler
+
+        performEditorAction(ACTION_ISEARCH_FORWARD)
+        assertNotSame(rawHandler, TypedAction.getInstance().rawHandler)
+        type("bar")
+        pressEnter()
+
+        // Anything of the plugin's left in the platform's handler chain would keep the plugin from unloading.
+        assertSame(rawHandler, TypedAction.getInstance().rawHandler)
+        myFixture.type("x")
+        myFixture.checkResult("foo barx<caret>")
+    }
+
+    @Test
+    fun `A search still gets typing after another plugin dropped the typed-character hook`() {
+        myFixture.configureByText(FILE, "<caret>foo bar")
+        val rawHandler = TypedAction.getInstance().rawHandler
+
+        performEditorAction(ACTION_ISEARCH_FORWARD)
+        // Another plugin restoring a handler from below the hook takes the hook out of the chain with its own.
+        TypedAction.getInstance().setupRawHandler(rawHandler)
+        pressEscape()
+
+        performEditorAction(ACTION_ISEARCH_FORWARD)
+        type("bar")
+        pressEnter()
+
+        myFixture.checkResult("foo bar<caret>")
+        assertSame(rawHandler, TypedAction.getInstance().rawHandler)
     }
 
     private fun performEditorAction(actionId: String) {

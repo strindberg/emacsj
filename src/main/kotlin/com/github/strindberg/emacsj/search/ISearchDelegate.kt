@@ -76,8 +76,6 @@ internal class ISearchDelegate(editor: Editor, val project: Project, var searchT
     private val killRing = ISearchKillRingSupport()
 
     init {
-        captureComposedInput { input -> handleChar(input) }
-
         editor.colorsScheme.setAttributes(IDENTIFIER_UNDER_CARET_ATTRIBUTES, NO_ATTRIBUTES)
 
         editor.caretModel.addCaretListener(
@@ -102,6 +100,8 @@ internal class ISearchDelegate(editor: Editor, val project: Project, var searchT
         }
 
         initTitleText()
+
+        captureTypedInput(isAccepting = ::isActive) { input -> handleChar(input) }
 
         ui.show()
     }

@@ -18,7 +18,7 @@ import com.github.strindberg.emacsj.search.ACTION_REPLACE_TEXT
 import com.github.strindberg.emacsj.selection.ACTION_SELECT_ALL_OCCURRENCES
 import com.github.strindberg.emacsj.space.ACTION_DELETE_SPACE
 import com.github.strindberg.emacsj.ui.CommonUI
-import com.github.strindberg.emacsj.ui.EmacsJTypedActionService
+import com.github.strindberg.emacsj.ui.TypedCharRouter
 import com.github.strindberg.emacsj.ui.UIDelegate
 import com.github.strindberg.emacsj.word.ACTION_TRANSPOSE_WORDS
 import com.github.strindberg.emacsj.zap.ACTION_ZAP_BACKWARD_TO
@@ -29,7 +29,6 @@ import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.editor.Caret
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.actionSystem.EditorActionManager
-import com.intellij.openapi.editor.actionSystem.TypedActionHandler
 import org.jetbrains.annotations.VisibleForTesting
 
 internal val singleActions = [
@@ -72,17 +71,20 @@ internal class UniversalArgumentDelegate(
     }
 
     init {
-        captureComposedInput { input -> handleChar(EmacsJTypedActionService.instance.originalHandler, input.first()) }
-
         registerTimes()
+
+        captureTypedInput { input -> handleChar(input.first()) }
+
         ui.show()
     }
 
-    internal fun handleChar(originalHandler: TypedActionHandler, charTyped: Char) {
+    internal fun handleChar(charTyped: Char) {
         if (charTyped.isDigit()) {
             addDigit(charTyped.digitToInt())
         } else {
-            repeatCommand(getTimes()) { originalHandler.execute(editor, charTyped, dataContext) }
+            // Taken before hiding: the repetitions must reach the document even if another delegate is up by then.
+            val typing = TypedCharRouter.bypass()
+            repeatCommand(getTimes()) { typing.execute(editor, charTyped, dataContext) }
         }
     }
 

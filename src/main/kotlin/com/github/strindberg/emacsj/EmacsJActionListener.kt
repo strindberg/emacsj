@@ -4,7 +4,6 @@ import com.github.strindberg.emacsj.actions.search.ISearchAction
 import com.github.strindberg.emacsj.actions.universal.UniversalArgumentAction
 import com.github.strindberg.emacsj.search.ISearchHandler
 import com.github.strindberg.emacsj.search.ISearchState
-import com.github.strindberg.emacsj.ui.EmacsJTypedActionService
 import com.github.strindberg.emacsj.universal.UniversalArgumentDelegate
 import com.github.strindberg.emacsj.universal.UniversalArgumentHandler
 import com.github.strindberg.emacsj.xref.XRefHandler
@@ -15,18 +14,11 @@ import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.AnActionResult
 import com.intellij.openapi.actionSystem.ex.AnActionListener
-import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.thisLogger
 
 internal class EmacsJActionListener : AnActionListener {
 
     private var universalArgumentDelegate: UniversalArgumentDelegate? = null
-
-    init {
-        // Installs the raw typed-action handler that routes keystrokes into the isearch, zap and universal-argument delegates.
-        ApplicationManager.getApplication().service<EmacsJTypedActionService>()
-    }
 
     @Suppress("TooGenericExceptionCaught")
     override fun beforeActionPerformed(action: AnAction, event: AnActionEvent) {
