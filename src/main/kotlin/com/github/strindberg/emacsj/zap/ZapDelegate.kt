@@ -28,7 +28,7 @@ internal class ZapDelegate(editor: Editor, private val type: ZapType) : UIDelega
     }
 
     init {
-        captureComposedInput { input -> doZap(input.first()) }
+        captureTypedInput { input -> doZap(input.first()) }
 
         ui.show()
     }
