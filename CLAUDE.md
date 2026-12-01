@@ -16,9 +16,9 @@ EmacsJ is an IntelliJ IDEA plugin that adds Emacs-style editing commands (increm
 ./gradlew detektTest           # detekt with type resolution, test sources
 ./gradlew formatKotlin         # Apply ktlint formatting
 ./gradlew runIde               # Sandbox IDE on the default platform (platformVersion in gradle.properties)
-./gradlew runIde53             # Sandbox against IDEA 2025.3.6.1
 ./gradlew runIde61             # Sandbox against IDEA 2026.1.4
-./gradlew runIde62             # Sandbox against IDEA 2026.2.0.1
+./gradlew runIde62             # Sandbox against IDEA 2026.2.4
+./gradlew runIde63             # Sandbox against IDEA 2026.3
 ```
 
 Run a single test class or method:
@@ -70,7 +70,7 @@ Neither listener sees everything on its own. Only `EditorAction` wraps execution
 
 ### Interactive-mode delegates
 
-Multi-keystroke features use a **delegate**: a stateful object held in a `companion object` field (`ISearchHandler.delegate` and friends). While it is non-null, `EmacsJActionsPromoter` moves that feature's actions to the front of the action list so they receive keystrokes ahead of built-in ones, and the raw typed-action handler in `EmacsJTypedActionService` routes typed characters into the delegate instead of the document.
+Multi-keystroke features use a **delegate**: a stateful object held in a `companion object` field (`ISearchHandler.delegate` and friends). While it is non-null, `EmacsJActionsPromoter` moves that feature's actions to the front of the action list so they receive keystrokes ahead of built-in ones, and `TypedCharRouter` routes typed characters into the delegate instead of the document. A delegate opens its route with `captureTypedInput` in `UIDelegate`, which also catches composed (dead-key) input in the event queue.
 
 - `ISearchDelegate` — one incremental search session: caret positions, match highlights, direction, search type, breadcrumb history for backspace, and the clipboard-history walk behind isearch paste.
 - `ReplaceDelegate` — a query-replace session.
@@ -103,7 +103,7 @@ The plugin is expected to unload without an IDE restart, which constrains anythi
 - **Hand work back with `withContext(Dispatchers.EDT)`, not `invokeLater`.** With `invokeLater` the coroutine completes as soon as it has *queued* the work, so its `Job` stops meaning "this result is still wanted": cancelling an already completed job is a no-op and superseded work paints anyway. Keeping the EDT half inside the coroutine is what makes `job.cancel()` sufficient, and it is why neither `CommonHighlighter` nor `flashText` needs a generation counter or a cancellation token.
 - **Anything registered with the platform needs a parent disposable**: `IdeEventQueue` dispatchers, caret listeners, and so on. Delegates pass `this`.
 - **Swing listeners on long-lived components must be removed from the object they were added to.** `PopupBoundsListener` captures `editor.component` once for exactly this reason: re-deriving it at removal time can yield a different component, or null. It is shared by `CommonUI` and `KillRingUI`, and `detach()` is what the popups call on teardown.
-- `EmacsJActionListener`'s `init` touches `EmacsJTypedActionService` solely to instantiate it. That service is a lazy `@Service` whose constructor installs the raw typed-action handler, so without the touch, typing during isearch/zap/universal-argument goes into the document. It looks like dead code; it is not.
+- **The platform's raw typed-action handler is only wrapped while a delegate needs it.** `TypedCharRouter` installs its handler when the first route opens and takes it out when the last route's delegate is disposed. A permanently installed wrapper gets wrapped in turn by any plugin that installs a raw handler later; that plugin's handler then holds the plugin classloader, and the IDE needs a restart after every upgrade. The hook stays at the raw handler, not in `IdeEventQueue`, because macro playback types by calling `TypedAction` directly and produces no key events.
 
 ## Testing
 

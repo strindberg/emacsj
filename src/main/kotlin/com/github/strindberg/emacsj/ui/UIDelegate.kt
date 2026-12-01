@@ -53,15 +53,17 @@ internal abstract class UIDelegate(val editor: Editor) : Disposable {
     }
 
     /**
-     * Routes composed input -- a dead key's accent together with the character it was waiting for -- to [handle]
-     * rather than to the editor, for as long as this delegate is up. Without it the bare accent lands in the
-     * document while the composition is still unfinished.
+     * Routes what is typed in the editor to [handle] rather than into the document, while [isAccepting] holds and for
+     * as long as this delegate is up. Plain characters arrive through [TypedCharRouter]. Composed input -- a dead
+     * key's accent together with the character it was waiting for -- is caught in the event queue, since without it
+     * the bare accent lands in the document while the composition is still unfinished.
      */
-    protected fun captureComposedInput(handle: (String) -> Unit) {
+    protected fun captureTypedInput(isAccepting: () -> Boolean = { true }, handle: (String) -> Unit) {
+        TypedCharRouter.route(this, isAccepting, handle)
         IdeEventQueue.getInstance().addDispatcher(
             object : IdeEventQueue.NonLockedEventDispatcher {
                 override fun dispatch(e: AWTEvent): Boolean {
-                    val composed = (e as? InputMethodEvent)?.takeIf { isAimedAtEditor(it) }
+                    val composed = (e as? InputMethodEvent)?.takeIf { isAccepting() && isAimedAtEditor(it) }
                     return if (composed == null) {
                         false
                     } else {
