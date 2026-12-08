@@ -1,6 +1,6 @@
 [versions]
 changelog = "2.5.0"
-detekt = "2.0.0-alpha.6"
+detekt = "2.0.0-alpha.7"
 intellij-platform = "2.20.1"
 junit = "4.13.2"
 jupiter = "6.1.3"
